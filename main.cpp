@@ -13,12 +13,13 @@ I2C i2c( p28, p27 );    //  SDA, SCL
 #define     IREFALL_REGISTER_ADDR   0x45
 
 void register_write( char addr, char data );
+void manual_control( void );
+
 
 int main()
 {
-    char    init_data0[]    = { AUTO_INCREMENT | REGISTER_START, 0x00, 0x05, 0xAA, 0xAA, 0xAA, 0xAA };
+    char    init_data0[]    = { AUTO_INCREMENT | REGISTER_START, 0x00, 0x25, 0xAA, 0xAA, 0xAA, 0xAA };
     char    init_data1[]    = { IREFALL_REGISTER_ADDR, 0x10 };
-    char    data[ 2 ];
 
     i2c.write( SLAVE_ADDR, init_data0, sizeof( init_data0 ) );
     i2c.write( SLAVE_ADDR, init_data1, sizeof( init_data1 ) );
@@ -32,14 +33,7 @@ int main()
 #if 1
 
     while(1) {
-        for ( int port = 0; port < 16; port++ ) {
-            for ( int i = 0; i < 256; i++ ) {
-                if ( !port && !i )
-                    register_write( PWMALL_REGISTER_ADDR, 0 );
-                else
-                    register_write( port + PWM_REGISTER_START, i );;
-            }
-        }
+        manual_control();
     }
 
 #endif
@@ -49,9 +43,50 @@ int main()
 void register_write( char addr, char data )
 {
     char    d[ 2 ];
-    
+
     d[ 0 ]   = addr;
     d[ 1 ]   = data;
     i2c.write( SLAVE_ADDR, d, 2 );
 }
 
+
+
+Serial      pc(USBTX, USBRX);    // tx, rx
+
+void manual_control( void )
+{
+    static char     duty    = 0xFF;
+    static char     freq    = 0x00;
+
+    if ( pc.readable() ) {
+        switch ( pc.getc() ) {
+            case 'b' :
+                printf( "  [b] : blink on\r\n" );
+                register_write( LEDOUT_REGISTER_START, 0xFF );
+                register_write( LEDOUT_REGISTER_START + 2, 0xFF );
+                break;
+            case 'd' :
+                printf( "  [d] : blink off\r\n" );
+                register_write( LEDOUT_REGISTER_START, 0xAA );
+                register_write( LEDOUT_REGISTER_START + 2, 0xAA );
+                break;
+            case 'x' :
+                duty    = (duty == 0xFF) ? 0xFF : duty + 1;
+                register_write( 0x06, duty );
+                break;
+            case 'z' :
+                duty    = (duty == 0x00) ? 0x00 : duty - 1;
+                register_write( 0x06, duty );
+                break;
+            case '.' :
+                freq    = (freq == 0xFF) ? 0xFF : freq + 1;
+                register_write( 0x07, freq );
+                break;
+            case ',' :
+                freq    = (freq == 0x00) ? 0x00 : freq - 1;
+                register_write( 0x07, freq );
+                break;
+        }
+        printf( "  GRPPWM=0x%02X, GRPFREQ=0x%02X (period=%.3f)\r", duty, freq, (float)(freq + 1)/15.26 );
+    }
+}
