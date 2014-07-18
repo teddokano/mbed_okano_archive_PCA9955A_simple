@@ -62,13 +62,15 @@ void manual_control( void )
         switch ( pc.getc() ) {
             case 'b' :
                 printf( "  [b] : blink on\r\n" );
+                register_write( 1, 0x25 );
                 register_write( LEDOUT_REGISTER_START, 0xFF );
                 register_write( LEDOUT_REGISTER_START + 2, 0xFF );
                 break;
             case 'd' :
                 printf( "  [d] : blink off\r\n" );
-                register_write( LEDOUT_REGISTER_START, 0xAA );
-                register_write( LEDOUT_REGISTER_START + 2, 0xAA );
+                register_write( 1, 0x05 );
+                register_write( LEDOUT_REGISTER_START, 0xFF );
+                register_write( LEDOUT_REGISTER_START + 2, 0xFF );
                 break;
             case 'x' :
                 duty    = (duty == 0xFF) ? 0xFF : duty + 1;
